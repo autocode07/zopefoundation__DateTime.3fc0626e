@@ -377,7 +377,7 @@ class strftimeFormatter(object):
 
 
 @implementer(IDateTime)
-class DateTime(object):
+class DateTime():
     """DateTime objects represent instants in time and provide
        interfaces for controlling its representation without
        affecting the absolute value of the object.
