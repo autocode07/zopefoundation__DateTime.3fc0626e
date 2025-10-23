@@ -661,211 +661,211 @@ class DateTime(object):
         timezones recognized by the DateTime module. Recognition of
         timezone names is case-insensitive.
         """
-
+        nargs = len(args)
+    
+        # Handle keyword arguments
         datefmt = kw.get('datefmt', getDefaultDateFormat())
-        d = t = s = None
-        ac = len(args)
-        microsecs = None
-
-        if ac == 10:
-            # Internal format called only by DateTime
-            yr, mo, dy, hr, mn, sc, tz, t, d, s = args
-        elif ac == 11:
-            # Internal format that includes milliseconds (from the epoch)
-            yr, mo, dy, hr, mn, sc, tz, t, d, s, millisecs = args
-            microsecs = millisecs * 1000
-
-        elif ac == 12:
-            # Internal format that includes microseconds (from the epoch) and a
-            # flag indicating whether this was constructed in a timezone naive
-            # manner
-            yr, mo, dy, hr, mn, sc, tz, t, d, s, microsecs, tznaive = args
-            if tznaive is not None:  # preserve this information
-                self._timezone_naive = tznaive
-
-        elif not args or (ac and args[0] is None):
-            # Current time, to be displayed in local timezone
+    
+        # Case 1: No arguments or None
+        if nargs == 0 or (nargs == 1 and args[0] is None):
             t = time()
-            lt = safelocaltime(t)
-            tz = self.localZone(lt)
-            ms = (t - math.floor(t))
-            s, d = _calcSD(t)
-            yr, mo, dy, hr, mn, sc = lt[:6]
-            sc = sc + ms
+            ltm = safelocaltime(t)
+            tz = self.localZone(ltm)
             self._timezone_naive = False
-
-        elif ac == 1:
+        
+        # Case 2: Single argument
+        elif nargs == 1:
             arg = args[0]
-
-            if arg == '':
-                raise SyntaxError(arg)
-
-            if isinstance(arg, DateTime):
-                """Construct a new DateTime instance from a given
-                DateTime instance.
-                """
-                t = arg.timeTime()
-                s, d = _calcSD(t)
-                yr, mo, dy, hr, mn, sc, tz = arg.parts()
-
-            elif isinstance(arg, datetime):
-                yr, mo, dy, hr, mn, sc, numerictz, tznaive = \
-                    self._parse_iso8601_preserving_tznaive(arg.isoformat())
-                if arg.tzinfo is None:
-                    self._timezone_naive = True
-                    tz = None
-                else:
+        
+            # String argument
+            if isinstance(arg, basestring):
+                arg = arg.strip()
+            
+                # Check if it's a timezone name
+                if arg.lower() in _TZINFO._zidx:
+                    # Current time in specified timezone
+                    t = time()
+                    tz = _TZINFO._zmap[arg.lower()]
                     self._timezone_naive = False
-                    # if we have a pytz tzinfo, use the `zone` attribute
-                    # as a key
-                    tz = getattr(arg.tzinfo, 'zone', numerictz)
-                ms = sc - math.floor(sc)
-                x = _calcDependentSecond2(yr, mo, dy, hr, mn, sc)
-
-                if tz:
+                else:
+                    # Try ISO8601 first
                     try:
-                        zone = _TZINFO[tz]
-                    except DateTimeError:
-                        try:
-                            zone = _TZINFO[numerictz]
-                        except DateTimeError:
-                            raise DateTimeError(
-                                'Unknown time zone in date: %s' % arg)
-                    tz = zone.tzinfo.zone
+                        iso_result = self._parse_iso8601_preserving_tznaive(arg)
+                        yr, mo, dy, hr, mn, sc, tz, self._timezone_naive = iso_result
+                        if not self._timezone_naive and not tz:
+                            tz = 'GMT+0000'
+                        elif self._timezone_naive:
+                            tz = 'GMT+0000'  # Assume UTC for naive ISO strings
+                    
+                        if not self._validDate(yr, mo, dy):
+                            raise DateError('Invalid date')
+                        if not self._validTime(hr, mn, sc):
+                            raise TimeError('Invalid time')
+                        
+                        ms = sc - int(sc)
+                        x = _calcDependentSecond2(yr, mo, dy, hr, mn, sc)
+                        s, d, t, micros = _calcIndependentSecondEtc(tz, x, ms)
+                    
+                    except (IndexError, SyntaxError):
+                        # Fall back to regular parsing
+                        yr, mo, dy, hr, mn, sc, tz = self._parse(arg, datefmt)
+                    
+                        if not self._validDate(yr, mo, dy):
+                            raise DateError('Invalid date')
+                        if not self._validTime(hr, mn, sc):
+                            raise TimeError('Invalid time')
+                        
+                        ms = sc - int(sc)
+                        x = _calcDependentSecond2(yr, mo, dy, hr, mn, sc)
+                        s, d, t, micros = _calcIndependentSecondEtc(tz, x, ms)
+        
+            # Numeric argument (timestamp)
+            elif isinstance(arg, (int, long, float)):
+                t = float(arg)
+                ltm = safelocaltime(t)
+                tz = self.localZone(ltm)
+                self._timezone_naive = False
+            
+            # DateTime object (copy constructor)
+            elif hasattr(arg, '_micros'):
+                self._micros = arg._micros
+                self._timezone_naive = getattr(arg, '_timezone_naive', False)
+                self._tz = arg._tz
+                t = self._micros / 1000000.0
+                tz = self._tz
+            
+            # datetime.datetime object
+            elif hasattr(arg, 'year') and hasattr(arg, 'month') and hasattr(arg, 'day'):
+                yr, mo, dy = arg.year, arg.month, arg.day
+                hr, mn, sc = arg.hour, arg.minute, arg.second
+                if hasattr(arg, 'microsecond'):
+                    sc += arg.microsecond / 1000000.0
+            
+                if hasattr(arg, 'tzinfo') and arg.tzinfo is not None:
+                    # Timezone aware datetime
+                    self._timezone_naive = False
+                    # Convert to UTC first
+                    utc_dt = arg.utctimetuple()
+                    yr, mo, dy, hr, mn, sc = utc_dt[:6]
+                    tz = 'GMT+0000'
                 else:
-                    tz = self._calcTimezoneName(x, ms)
-                s, d, t, microsecs = _calcIndependentSecondEtc(tz, x, ms)
-
-            elif (isinstance(arg, basestring) and
-                  arg.lower() in _TZINFO._zidx):
-                # Current time, to be displayed in specified timezone
-                t, tz = time(), _TZINFO._zmap[arg.lower()]
-                ms = (t - math.floor(t))
-                # Use integer arithmetic as much as possible.
-                s, d = _calcSD(t)
-                x = _calcDependentSecond(tz, t)
-                yr, mo, dy, hr, mn, sc = _calcYMDHMS(x, ms)
-
-            elif isinstance(arg, basestring):
-                # Date/time string
-                iso8601 = iso8601Match(arg.strip())
-                fields_iso8601 = iso8601 and iso8601.groupdict() or {}
-                if fields_iso8601 and not fields_iso8601.get('garbage'):
-                    yr, mo, dy, hr, mn, sc, tz, tznaive = \
-                        self._parse_iso8601_preserving_tznaive(arg)
-                    self._timezone_naive = tznaive
-                else:
-                    yr, mo, dy, hr, mn, sc, tz = self._parse(arg, datefmt)
-
+                    # Timezone naive datetime - assume local time
+                    self._timezone_naive = True
+                    tz = 'GMT+0000'  # Will be adjusted below
+                
                 if not self._validDate(yr, mo, dy):
-                    raise DateError('Invalid date: %s' % arg)
-                if not self._validTime(hr, mn, int(sc)):
-                    raise TimeError('Invalid time: %s' % arg)
-                ms = sc - math.floor(sc)
+                    raise DateError('Invalid date')
+                if not self._validTime(hr, mn, sc):
+                    raise TimeError('Invalid time')
+                
+                ms = sc - int(sc)
                 x = _calcDependentSecond2(yr, mo, dy, hr, mn, sc)
-
-                if tz:
-                    try:
-                        tz = _TZINFO._zmap[tz.lower()]
-                    except KeyError:
-                        if numericTimeZoneMatch(tz) is None:
-                            raise DateTimeError(
-                                'Unknown time zone in date: %s' % arg)
-                else:
-                    tz = self._calcTimezoneName(x, ms)
-                s, d, t, microsecs = _calcIndependentSecondEtc(tz, x, ms)
-
+                s, d, t, micros = _calcIndependentSecondEtc(tz, x, ms)
             else:
-                # Seconds from epoch, gmt
-                t = arg
-                lt = safelocaltime(t)
-                tz = self.localZone(lt)
-                ms = (t - math.floor(t))
-                s, d = _calcSD(t)
-                yr, mo, dy, hr, mn, sc = lt[:6]
-                sc = sc + ms
-
-        elif ac == 2:
-            if isinstance(args[1], basestring):
-                # Seconds from epoch (gmt) and timezone
-                t, tz = args
-                ms = (t - math.floor(t))
-                try:
-                    tz = _TZINFO._zmap[tz.lower()]
-                except KeyError:
-                    if numericTimeZoneMatch(tz) is None:
-                        raise DateTimeError('Unknown time zone: %s' % tz)
-                # Use integer arithmetic as much as possible.
-                s, d = _calcSD(t)
-                x = _calcDependentSecond(tz, t)
-                yr, mo, dy, hr, mn, sc = _calcYMDHMS(x, ms)
+                raise SyntaxError('Invalid argument type')
+    
+        # Case 3: Two arguments
+        elif nargs == 2:
+            arg1, arg2 = args
+        
+            # Check if first arg is numeric and second is string (timestamp + timezone)
+            if isinstance(arg1, (int, long, float)) and isinstance(arg2, basestring):
+                t = float(arg1)
+                tz = _TZINFO._zmap[arg2.lower()]
+                self._timezone_naive = False
+            
+            # Two numeric arguments (year + day offset)
+            elif isinstance(arg1, (int, long)) and isinstance(arg2, (int, long, float)):
+                yr = _correctYear(int(arg1))
+                offset = float(arg2)
+            
+                # Calculate date from year + day offset
+                base_date = self.__class__(yr, 1, 1)
+                result_date = base_date + offset - 1  # -1 because day 1 is offset 0
+            
+                yr, mo, dy = result_date.year(), result_date.month(), result_date.day()
+                hr, mn, sc = 0, 0, 0.0
+            
+                ltm = safelocaltime(time())
+                tz = self.localZone(ltm)
+                self._timezone_naive = False
+            
+                ms = sc - int(sc)
+                x = _calcDependentSecond2(yr, mo, dy, hr, mn, sc)
+                s, d, t, micros = _calcIndependentSecondEtc(tz, x, ms)
             else:
-                # Year, julian expressed in local zone
-                t = time()
-                lt = safelocaltime(t)
-                tz = self.localZone(lt)
-                yr, jul = args
-                yr = _correctYear(yr)
-                d = (_julianday(yr, 1, 0) - jd1901) + jul
-                x_float = d * 86400.0
-                x_floor = math.floor(x_float)
-                ms = x_float - x_floor
-                x = long(x_floor)
-                yr, mo, dy, hr, mn, sc = _calcYMDHMS(x, ms)
-                s, d, t, microsecs = _calcIndependentSecondEtc(tz, x, ms)
-        else:
-            # Explicit format
-            yr, mo, dy = args[:3]
-            hr, mn, sc, tz = 0, 0, 0, 0
-            yr = _correctYear(yr)
+                raise SyntaxError('Invalid argument combination')
+    
+        # Case 4: Three or more arguments
+        elif nargs >= 3:
+            # Extract timezone if last argument is string
+            if isinstance(args[-1], basestring):
+                tz = _TZINFO._zmap[args[-1].lower()]
+                self._timezone_naive = False
+                numeric_args = args[:-1]
+            else:
+                ltm = safelocaltime(time())
+                tz = self.localZone(ltm)
+                self._timezone_naive = False
+                numeric_args = args
+            
+            if len(numeric_args) < 3:
+                raise SyntaxError('Need at least year, month, day')
+            
+            yr = _correctYear(int(numeric_args[0]))
+            mo = int(numeric_args[1])
+            dy = int(numeric_args[2])
+            hr = int(numeric_args[3]) if len(numeric_args) > 3 else 0
+            mn = int(numeric_args[4]) if len(numeric_args) > 4 else 0
+            sc = float(numeric_args[5]) if len(numeric_args) > 5 else 0.0
+        
             if not self._validDate(yr, mo, dy):
-                raise DateError('Invalid date: %s' % (args, ))
-            args = args[3:]
-            if args:
-                hr, args = args[0], args[1:]
-                if args:
-                    mn, args = args[0], args[1:]
-                    if args:
-                        sc, args = args[0], args[1:]
-                        if args:
-                            tz, args = args[0], args[1:]
-                            if args:
-                                raise DateTimeError('Too many arguments')
+                raise DateError('Invalid date')
             if not self._validTime(hr, mn, sc):
-                raise TimeError('Invalid time: %s' % repr(args))
-
+                raise TimeError('Invalid time')
+            
+            ms = sc - int(sc)
             x = _calcDependentSecond2(yr, mo, dy, hr, mn, sc)
-            ms = sc - math.floor(sc)
-            if tz:
-                try:
-                    tz = _TZINFO._zmap[tz.lower()]
-                except KeyError:
-                    if numericTimeZoneMatch(tz) is None:
-                        raise DateTimeError('Unknown time zone: %s' % tz)
-            else:
-                # Get local time zone name
-                tz = self._calcTimezoneName(x, ms)
-            s, d, t, microsecs = _calcIndependentSecondEtc(tz, x, ms)
-
-        self._dayoffset = int((_julianday(yr, mo, dy) + 2) % 7)
-        # Round to nearest microsecond in platform-independent way. You
-        # cannot rely on C sprintf (Python '%') formatting to round
-        # consistently; doing it ourselves ensures that all but truly
-        # horrid C sprintf implementations will yield the same result
-        # x-platform, provided the format asks for exactly 6 digits after
-        # the decimal point.
-        sc = round(sc, 6)
-        if sc >= 60.0:  # can happen if, e.g., orig sc was 59.9999999
-            sc = 59.999999
-        self._nearsec = math.floor(sc)
-        self._year, self._month, self._day = yr, mo, dy
-        self._hour, self._minute, self._second = hr, mn, sc
-        self.time, self._d, self._tz = s, d, tz
-        # self._micros is the time since the epoch
-        # in long integer microseconds.
-        if microsecs is None:
-            microsecs = long(math.floor(t * 1000000.0))
-        self._micros = microsecs
+            s, d, t, micros = _calcIndependentSecondEtc(tz, x, ms)
+    
+        else:
+            raise SyntaxError('Too many arguments')
+    
+        # For cases where we have t but need to compute other values
+        if 'yr' not in locals():
+            # Compute year, month, day, etc. from t and tz
+            offset = _tzoffset(tz, t)
+            yr, mo, dy, hr, mn, sc = safegmtime(t + offset)[:6]
+            ms = t - int(t)
+            sc = int(sc) + ms
+            s, d = _calcSD(t)
+            micros = long(round(t * 1000000))
+    
+        # Set all instance attributes
+        self._year = int(yr)
+        self._month = int(mo)
+        self._day = int(dy)
+        self._hour = int(hr)
+        self._minute = int(mn)
+        self._second = float(sc)
+        self._nearsec = int(round(sc))
+        self._tz = tz
+    
+        if 'micros' in locals():
+            self._micros = micros
+        else:
+            self._micros = long(round(t * 1000000))
+        
+        if 'd' in locals():
+            self._d = d
+        else:
+            self._d = (self._micros + long(EPOCH * 1000000)) / 86400000000.0
+        
+        self.time = t
+    
+        # Calculate day of week offset
+        jd = _julianday(self._year, self._month, self._day)
+        self._dayoffset = int(jd + 1) % 7
 
     def localZone(self, ltm=None):
         '''Returns the time zone on the given date.  The time zone
