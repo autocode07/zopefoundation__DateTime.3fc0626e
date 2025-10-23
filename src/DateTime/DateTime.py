@@ -1326,8 +1326,6 @@ class DateTime(object):
         unequal. Use the equalTo method if you are only interested in them
         refering to the same moment in time.
         """
-        if not isinstance(t, DateTime):
-            return False
         return (self._micros, self._tz) == (t._micros, t._tz)
 
     def __ne__(self, t):
