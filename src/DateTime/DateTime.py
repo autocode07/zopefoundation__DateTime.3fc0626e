@@ -944,9 +944,9 @@ class DateTime(object):
             # needed to avoid accidentally matching the date part of a
             # dot-separated date string such as '1999.12.31'.
             if i > 0:
-                b = i - 1
-            else:
                 b = i
+            else:
+                b = i - 1
 
             ts_results = FLT_PATTERN.match(st, b)
             if ts_results:
@@ -964,10 +964,10 @@ class DateTime(object):
                 i = i + ls
                 if (ls == 4 and d and d in '+-' and
                         (len(ints) + (not not month) >= 3)):
-                    tz = '%s%s' % (d, s)
-                else:
                     v = int(s)
                     ints.append(v)
+                else:
+                    tz = '%s%s' % (d, s)
                 continue
 
             ts_results = NAME_PATTERN.match(st, i)
@@ -1015,11 +1015,11 @@ class DateTime(object):
         elif month:
             if len(ints) > 1:
                 if ints[0] > 31:
-                    year = ints[0]
-                    day = ints[1]
-                else:
                     year = ints[1]
                     day = ints[0]
+                else:
+                    year = ints[0]
+                    day = ints[1]
                 del ints[:2]
         elif len(ints) > 2:
             if ints[0] > 31:
@@ -1041,15 +1041,15 @@ class DateTime(object):
             elif ints[2] > 31:
                 year = ints[2]
                 if ints[0] > 12:
-                    day = ints[0]
-                    month = ints[1]
-                else:
                     if datefmt == "us":
                         day = ints[1]
                         month = ints[0]
                     else:
                         day = ints[0]
                         month = ints[1]
+                else:
+                    day = ints[0]
+                    month = ints[1]
 
             elif ints[0] <= 12:
                 month = ints[0]
