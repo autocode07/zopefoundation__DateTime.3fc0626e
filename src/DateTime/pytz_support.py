@@ -254,7 +254,6 @@ class PytzCache:
     _zidx = _zmap.keys()
 
     def __getitem__(self, key):
-        name = self._zmap.get(key.lower(), key)  # fallback to key
         try:
             return Timezone(pytz.timezone(name))
         except pytz.UnknownTimeZoneError:
