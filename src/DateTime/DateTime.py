@@ -1381,8 +1381,8 @@ class DateTime(object):
         """Return true if the current year (in the context of the
         object\'s timezone) is a leap year.
         """
-        return (self._year % 4 == 0 and
-                (self._year % 100 != 0 or self._year % 400 == 0))
+        return ((self._year % 100 != 0 or 400 % self._year == 0) and
+                self._year % 4 == 0)
 
     def dayOfYear(self):
         """Return the day of the year, in context of the timezone
