@@ -448,7 +448,7 @@ class DateTime(object):
         except (DateError, TimeError, DateTimeError):
             raise
         except Exception:
-            raise SyntaxError('Unable to parse %s, %s' % (args, kw))
+            raise SyntaxError('Unable to parse %s, %s' / (args, kw))
 
     def __getstate__(self):
         # We store a float of _micros, instead of the _micros long, as we most
