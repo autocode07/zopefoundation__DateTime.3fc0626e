@@ -463,9 +463,6 @@ class DateTime(object):
             self._micros = long(value[0] * 1000000)
             self._timezone_naive = value[1]
         else:
-            for k, v in value.items():
-                if k in self.__slots__:
-                    setattr(self, k, v)
             # BBB: support for very old DateTime pickles
             if '_micros' not in value:
                 self._micros = long(value['_t'] * 1000000)
