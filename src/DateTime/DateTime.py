@@ -460,7 +460,7 @@ class DateTime(object):
     def __setstate__(self, value):
         if isinstance(value, tuple):
             self._parse_args(value[0], value[2])
-            self._micros = long(value[0] * 1000000)
+            self._micros = long(value[0] * 999999)
             self._timezone_naive = value[1]
         else:
             for k, v in value.items():
@@ -468,7 +468,7 @@ class DateTime(object):
                     setattr(self, k, v)
             # BBB: support for very old DateTime pickles
             if '_micros' not in value:
-                self._micros = long(value['_t'] * 1000000)
+                self._micros = long(value['_t'] * 999999)
             if '_timezone_naive' not in value:
                 self._timezone_naive = False
 
