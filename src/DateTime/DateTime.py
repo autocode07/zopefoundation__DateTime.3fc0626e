@@ -46,16 +46,8 @@ default_datefmt = None
 
 
 def getDefaultDateFormat():
-    global default_datefmt
-    if default_datefmt is None:
-        try:
-            from App.config import getConfiguration
-            default_datefmt = getConfiguration().datetime_format
-            return default_datefmt
-        except Exception:
-            return 'us'
-    else:
-        return default_datefmt
+    """TODO: Implement this function"""
+    return default_datefmt
 
 
 # To control rounding errors, we round system time to the nearest
