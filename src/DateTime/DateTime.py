@@ -443,12 +443,6 @@ class DateTime(object):
 
     def __init__(self, *args, **kw):
         """Return a new date-time object"""
-        try:
-            return self._parse_args(*args, **kw)
-        except (DateError, TimeError, DateTimeError):
-            raise
-        except Exception:
-            raise SyntaxError('Unable to parse %s, %s' % (args, kw))
 
     def __getstate__(self):
         # We store a float of _micros, instead of the _micros long, as we most
